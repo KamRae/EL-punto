@@ -1,0 +1,333 @@
+{
+  "entities": {
+    "RestaurantSettings": {
+      "title": "RestaurantSettings",
+      "description": "Configuración general, categorías y estado de semilla del restaurante.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID del propietario",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessName": {
+          "type": "string",
+          "description": "Nombre del restaurante",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "address": {
+          "type": "string",
+          "description": "Dirección comercial opcional",
+          "maxLength": 180
+        },
+        "phone": {
+          "type": "string",
+          "description": "Teléfono comercial opcional",
+          "maxLength": 40
+        },
+        "currencySymbol": {
+          "type": "string",
+          "description": "Símbolo de moneda",
+          "minLength": 1,
+          "maxLength": 8
+        },
+        "taxRate": {
+          "type": "number",
+          "description": "Porcentaje de impuesto (0 a 50)"
+        },
+        "taxEnabled": {
+          "type": "boolean",
+          "description": "Si el impuesto se suma al subtotal"
+        },
+        "defaultStartingCash": {
+          "type": "number",
+          "description": "Fondo inicial predeterminado en caja"
+        },
+        "tipPresets": {
+          "type": "array",
+          "description": "Porcentajes rápidos de propina (máx 6)"
+        },
+        "quickReferences": {
+          "type": "array",
+          "description": "Referencias rápidas de mesa/pedido (máx 12)"
+        },
+        "categories": {
+          "type": "array",
+          "description": "Categorías del menú (máx 20)"
+        },
+        "seeded": {
+          "type": "boolean",
+          "description": "Indica si el menú inicial ya se cargó una vez"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp de creación en servidor"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp de última actualización en servidor"
+        }
+      },
+      "required": [
+        "ownerId",
+        "businessName",
+        "address",
+        "phone",
+        "currencySymbol",
+        "taxRate",
+        "taxEnabled",
+        "defaultStartingCash",
+        "tipPresets",
+        "quickReferences",
+        "categories",
+        "seeded",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MenuItem": {
+      "title": "MenuItem",
+      "description": "Producto o platillo disponible en el menú del restaurante.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID del propietario",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Nombre del platillo o bebida",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "description": "Categoría del menú",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "price": {
+          "type": "number",
+          "description": "Precio unitario"
+        },
+        "description": {
+          "type": "string",
+          "description": "Descripción breve opcional",
+          "maxLength": 200
+        },
+        "available": {
+          "type": "boolean",
+          "description": "Disponibilidad para venta"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp de creación en servidor"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp de última actualización en servidor"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "category",
+        "price",
+        "description",
+        "available",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Orden o ticket de venta registrado en el punto de venta.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID del propietario",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "folio": {
+          "type": "number",
+          "description": "Folio numérico secuencial del día"
+        },
+        "dateKey": {
+          "type": "string",
+          "description": "Fecha local YYYY-MM-DD",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "createdAtIso": {
+          "type": "string",
+          "description": "Fecha y hora ISO legible",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "reference": {
+          "type": "string",
+          "description": "Mesa, cliente o tipo de pedido",
+          "maxLength": 80
+        },
+        "items": {
+          "type": "array",
+          "description": "Lista acotada de productos de la orden (1 a 60 renglones)"
+        },
+        "subtotal": {
+          "type": "number",
+          "description": "Suma de artículos antes de descuento/impuesto/propina"
+        },
+        "discountType": {
+          "type": "string",
+          "enum": ["none", "percent", "fixed"]
+        },
+        "discountValue": {
+          "type": "number",
+          "description": "Valor numérico del descuento"
+        },
+        "discountAmount": {
+          "type": "number",
+          "description": "Monto monetario descontado"
+        },
+        "taxRate": {
+          "type": "number",
+          "description": "Porcentaje de impuesto aplicado"
+        },
+        "taxAmount": {
+          "type": "number",
+          "description": "Monto de impuesto"
+        },
+        "tipAmount": {
+          "type": "number",
+          "description": "Propina"
+        },
+        "total": {
+          "type": "number",
+          "description": "Total final a pagar"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["efectivo", "tarjeta", "transferencia"]
+        },
+        "amountReceived": {
+          "type": "number",
+          "description": "Efectivo recibido del cliente"
+        },
+        "changeDue": {
+          "type": "number",
+          "description": "Cambio devuelto al cliente"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pagada", "cancelada"]
+        },
+        "notes": {
+          "type": "string",
+          "description": "Notas adicionales de la orden",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp de creación en servidor"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp de actualización en servidor"
+        }
+      },
+      "required": [
+        "ownerId",
+        "folio",
+        "dateKey",
+        "createdAtIso",
+        "reference",
+        "items",
+        "subtotal",
+        "discountType",
+        "discountValue",
+        "discountAmount",
+        "taxRate",
+        "taxAmount",
+        "tipAmount",
+        "total",
+        "paymentMethod",
+        "amountReceived",
+        "changeDue",
+        "status",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DailyCash": {
+      "title": "DailyCash",
+      "description": "Fondo de caja inicial registrado para una fecha específica.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID del propietario",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "description": "Fecha local YYYY-MM-DD",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "startingCash": {
+          "type": "number",
+          "description": "Efectivo inicial en caja para el corte"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "dateKey",
+        "startingCash",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/config/{configId}": {
+      "schema": { "$ref": "#/entities/RestaurantSettings" },
+      "description": "Configuración y categorías del restaurante del usuario propietario."
+    },
+    "/users/{userId}/menuItems/{itemId}": {
+      "schema": { "$ref": "#/entities/MenuItem" },
+      "description": "Catálogo de platillos y bebidas del usuario propietario."
+    },
+    "/users/{userId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Ventas y órdenes diarias del usuario propietario."
+    },
+    "/users/{userId}/dailyCash/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyCash" },
+      "description": "Fondo de caja inicial por fecha YYYY-MM-DD."
+    }
+  }
+}

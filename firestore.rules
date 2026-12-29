@@ -1,0 +1,285 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Global hardened helpers ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isDateKey(id) {
+      return id is string && id.size() == 10 && id.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidStringLen(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidNumberRange(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    function isValidTipPresets(arr) {
+      return arr is list && arr.size() >= 1 && arr.size() <= 6 && (arr[0] is int || arr[0] is float);
+    }
+
+    function isValidStringList(arr, maxItems) {
+      return arr is list && arr.size() >= 1 && arr.size() <= maxItems && arr[0] is string && arr[0].size() <= 40;
+    }
+
+    function isValidOrderItems(arr) {
+      return arr is list
+        && arr.size() >= 1
+        && arr.size() <= 60
+        && arr[0] is map
+        && arr[0].keys().hasAll(['itemId', 'name', 'category', 'unitPrice', 'quantity'])
+        && arr[0].name is string
+        && arr[0].name.size() >= 1
+        && arr[0].name.size() <= 80
+        && (arr[0].unitPrice is int || arr[0].unitPrice is float)
+        && arr[0].unitPrice >= 0
+        && (arr[0].quantity is int || arr[0].quantity is float)
+        && arr[0].quantity >= 1;
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidSettings(data, userId) {
+      return data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isValidStringLen(data.businessName, 1, 80)
+        && isValidStringLen(data.address, 0, 180)
+        && isValidStringLen(data.phone, 0, 40)
+        && isValidStringLen(data.currencySymbol, 1, 8)
+        && isValidNumberRange(data.taxRate, 0, 50)
+        && data.taxEnabled is bool
+        && isValidNumberRange(data.defaultStartingCash, 0, 10000000)
+        && isValidTipPresets(data.tipPresets)
+        && isValidStringList(data.quickReferences, 12)
+        && isValidStringList(data.categories, 20)
+        && data.seeded is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMenuItem(data, userId) {
+      return data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isValidStringLen(data.name, 1, 80)
+        && isValidStringLen(data.category, 1, 40)
+        && isValidNumberRange(data.price, 0, 1000000)
+        && isValidStringLen(data.description, 0, 200)
+        && data.available is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data, userId) {
+      return data.ownerId == userId
+        && isValidId(data.ownerId)
+        && (data.folio is int || data.folio is float)
+        && data.folio >= 1
+        && data.folio <= 1000000
+        && isDateKey(data.dateKey)
+        && isValidStringLen(data.createdAtIso, 10, 40)
+        && isValidStringLen(data.reference, 0, 80)
+        && isValidOrderItems(data.items)
+        && isValidNumberRange(data.subtotal, 0, 10000000)
+        && data.discountType in ['none', 'percent', 'fixed']
+        && isValidNumberRange(data.discountValue, 0, 10000000)
+        && isValidNumberRange(data.discountAmount, 0, 10000000)
+        && isValidNumberRange(data.taxRate, 0, 50)
+        && isValidNumberRange(data.taxAmount, 0, 10000000)
+        && isValidNumberRange(data.tipAmount, 0, 10000000)
+        && isValidNumberRange(data.total, 0, 10000000)
+        && data.paymentMethod in ['efectivo', 'tarjeta', 'transferencia']
+        && isValidNumberRange(data.amountReceived, 0, 10000000)
+        && isValidNumberRange(data.changeDue, 0, 10000000)
+        && data.status in ['pagada', 'cancelada']
+        && isValidStringLen(data.notes, 0, 300)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDailyCash(data, userId) {
+      return data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isDateKey(data.dateKey)
+        && isValidNumberRange(data.startingCash, 0, 10000000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---- Collections scoped strictly per owner ----
+    match /users/{userId}/config/{configId} {
+      allow get: if isOwner(userId) && isValidId(configId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+      allow create: if isOwner(userId)
+        && isVerified()
+        && isValidId(configId)
+        && configId == 'settings'
+        && incoming().keys().hasAll([
+          'ownerId', 'businessName', 'address', 'phone', 'currencySymbol',
+          'taxRate', 'taxEnabled', 'defaultStartingCash', 'tipPresets',
+          'quickReferences', 'categories', 'seeded', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'businessName', 'address', 'phone', 'currencySymbol',
+          'taxRate', 'taxEnabled', 'defaultStartingCash', 'tipPresets',
+          'quickReferences', 'categories', 'seeded', 'createdAt', 'updatedAt'
+        ])
+        && isValidSettings(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isVerified()
+        && isValidId(configId)
+        && configId == 'settings'
+        && isValidSettings(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'businessName', 'address', 'phone', 'currencySymbol',
+            'taxRate', 'taxEnabled', 'defaultStartingCash', 'tipPresets',
+            'quickReferences', 'categories', 'seeded', 'updatedAt'
+          ])
+        );
+
+      allow delete: if false;
+    }
+
+    match /users/{userId}/menuItems/{itemId} {
+      allow get: if isOwner(userId) && isValidId(itemId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+      allow create: if isOwner(userId)
+        && isVerified()
+        && isValidId(itemId)
+        && incoming().keys().hasAll([
+          'ownerId', 'name', 'category', 'price', 'description', 'available',
+          'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'name', 'category', 'price', 'description', 'available',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidMenuItem(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isVerified()
+        && isValidId(itemId)
+        && isValidMenuItem(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'category', 'price', 'description', 'available', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isOwner(userId) && isVerified() && isValidId(itemId);
+    }
+
+    match /users/{userId}/orders/{orderId} {
+      allow get: if isOwner(userId) && isValidId(orderId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+      allow create: if isOwner(userId)
+        && isVerified()
+        && isValidId(orderId)
+        && incoming().keys().hasAll([
+          'ownerId', 'folio', 'dateKey', 'createdAtIso', 'reference', 'items',
+          'subtotal', 'discountType', 'discountValue', 'discountAmount',
+          'taxRate', 'taxAmount', 'tipAmount', 'total', 'paymentMethod',
+          'amountReceived', 'changeDue', 'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'folio', 'dateKey', 'createdAtIso', 'reference', 'items',
+          'subtotal', 'discountType', 'discountValue', 'discountAmount',
+          'taxRate', 'taxAmount', 'tipAmount', 'total', 'paymentMethod',
+          'amountReceived', 'changeDue', 'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidOrder(incoming(), userId)
+        && incoming().status == 'pagada'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      // Action-based update: only allow terminal transition pagada -> cancelada
+      allow update: if isOwner(userId)
+        && isVerified()
+        && isValidId(orderId)
+        && isValidOrder(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          existing().status == 'pagada'
+          && incoming().status == 'cancelada'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        );
+
+      allow delete: if isOwner(userId) && isVerified() && isValidId(orderId);
+    }
+
+    match /users/{userId}/dailyCash/{dateKey} {
+      allow get: if isOwner(userId) && isDateKey(dateKey);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+      allow create: if isOwner(userId)
+        && isVerified()
+        && isDateKey(dateKey)
+        && incoming().dateKey == dateKey
+        && incoming().keys().hasAll([
+          'ownerId', 'dateKey', 'startingCash', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'dateKey', 'startingCash', 'createdAt', 'updatedAt'
+        ])
+        && isValidDailyCash(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isVerified()
+        && isDateKey(dateKey)
+        && isValidDailyCash(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().dateKey == existing().dateKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['startingCash', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isVerified() && isDateKey(dateKey);
+    }
+  }
+}

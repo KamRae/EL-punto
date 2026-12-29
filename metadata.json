@@ -1,0 +1,6 @@
+{
+  "name": "El Punto - Punto de Venta",
+  "description": "Punto de venta móvil para el restaurante El Punto: registra ventas diarias por orden, calcula totales y cambio, y descarga el corte en Excel o PDF.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
